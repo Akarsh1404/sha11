@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SHA-1 — Encrypt</title>
+  <style>
+    :root{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;}
+    body{display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:linear-gradient(135deg,#0f172a,#0b1220);color:#e6eef8}
+    .card{width:720px;max-width:95%;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border-radius:12px;padding:22px;box-shadow:0 6px 30px rgba(2,6,23,0.6);}
+    h1{margin:0 0 10px;font-size:20px}
+    p.lead{margin:0 0 18px;color:#bcd3ee;font-size:13px}
+    textarea,input{width:100%;padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:inherit;resize:vertical;font-size:14px}
+    label{font-size:13px;color:#cfe0ff;margin-bottom:6px;display:block}
+    .controls{display:flex;gap:8px;margin-top:12px}
+    button{padding:10px 14px;border-radius:8px;border:0;background:#0ea5a4;color:#052023;font-weight:600;cursor:pointer}
+    .muted{font-size:12px;color:#9fb7d9;margin-top:10px}
+    .field{margin-bottom:12px}
+    .small{font-size:12px;color:#9fb7d9}
+    .footer{margin-top:14px;font-size:12px;color:#9fb7d9}
+    .out{height:86px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>SHA-1 — Encrypt</h1>
+    <p class="lead">Enter text and click <strong>Encrypt (Compute SHA-1)</strong>. SHA-1 is one-way.</p>
+
+    <div class="field">
+      <label for="input">Input (plain text)</label>
+      <textarea id="input" rows="4" placeholder="Type or paste text here..."></textarea>
+      <div class="small">UTF-8 text supported.</div>
+    </div>
+
+    <div class="field">
+      <label for="output">Output (SHA-1 hash)</label>
+      <textarea id="output" class="out" rows="3" readonly placeholder="SHA-1 hash will appear here"></textarea>
+      <div class="small">Produces a 40-character hexadecimal string.</div>
+    </div>
+
+    <div class="controls">
+      <button id="encryptBtn">Encrypt (Compute SHA-1)</button>
+    </div>
+
+    <div class="muted" id="message">Ready.</div>
+
+    <div class="footer">If clicking the button does nothing, open the browser console (F12) and check for errors.</div>
+  </div>
+
+  <script>
+    // Clean SHA-1 implementation that should work in all modern browsers
+    (function(){
+      function rotl(n,s){return (n<<s)|(n>>> (32-s));}
+      function toHexStr(n){return ('00000000'+(n>>>0).toString(16)).slice(-8);} 
+      function sha1(msg) {
+        // UTF-8 encode
+        var encoder = new TextEncoder();
+        var data = encoder.encode(msg || '');
+        var l = data.length * 8;
+        var withOne = new Uint8Array(((Math.floor((data.length + 8) / 64) + 1) * 64));
+        withOne.set(data);
+        withOne[data.length] = 0x80;
+        for (var i = 0; i < 8; i++) {
+          withOne[withOne.length - 1 - i] = (l >>> (8 * i)) & 0xff;
+        }
+        var H0 = 0x67452301, H1 = 0xEFCDAB89, H2 = 0x98BADCFE, H3 = 0x10325476, H4 = 0xC3D2E1F0;
+        var w = new Uint32Array(80);
+        for (var i = 0; i < withOne.length; i += 64) {
+          for (var j = 0; j < 16; j++) {
+            w[j] = (withOne[i + j*4] << 24) | (withOne[i + j*4 + 1] << 16) | (withOne[i + j*4 + 2] << 8) | (withOne[i + j*4 + 3]);
+          }
+          for (var t = 16; t < 80; t++) {
+            w[t] = rotl(w[t-3] ^ w[t-8] ^ w[t-14] ^ w[t-16], 1) >>> 0;
+          }
+          var a = H0, b = H1, c = H2, d = H3, e = H4;
+          for (var t = 0; t < 80; t++){
+            var temp;
+            if (t < 20) temp = ((b & c) | ((~b) & d)) + 0x5A827999;
+            else if (t < 40) temp = (b ^ c ^ d) + 0x6ED9EBA1;
+            else if (t < 60) temp = ((b & c) | (b & d) | (c & d)) + 0x8F1BBCDC;
+            else temp = (b ^ c ^ d) + 0xCA62C1D6;
+            temp = (rotl(a,5) + temp + e + w[t]) >>> 0;
+            e = d; d = c; c = rotl(b,30) >>> 0; b = a; a = temp;
+          }
+          H0 = (H0 + a) >>> 0; H1 = (H1 + b) >>> 0; H2 = (H2 + c) >>> 0; H3 = (H3 + d) >>> 0; H4 = (H4 + e) >>> 0;
+        }
+        return toHexStr(H0) + toHexStr(H1) + toHexStr(H2) + toHexStr(H3) + toHexStr(H4);
+      }
+
+      // Hook up UI
+      var inputEl = document.getElementById('input');
+      var outputEl = document.getElementById('output');
+      var encryptBtn = document.getElementById('encryptBtn');
+      var msgEl = document.getElementById('message');
+
+      if(!encryptBtn){
+        console.error('encryptBtn not found');
+        if(msgEl) msgEl.textContent = 'Error: encrypt button missing from DOM.';
+        return;
+      }
+
+      encryptBtn.addEventListener('click', function(){
+        try{
+          var txt = inputEl.value;
+          var h = sha1(txt);
+          outputEl.value = h;
+          msgEl.textContent = 'SHA-1 computed.';
+        }catch(err){
+          console.error(err);
+          msgEl.textContent = 'Error computing SHA-1. See console for details.';
+        }
+      });
+
+      // Optional: allow Ctrl+Enter to compute
+      inputEl.addEventListener('keydown', function(e){ if((e.ctrlKey||e.metaKey) && e.key === 'Enter') encryptBtn.click(); });
+
+    })();
+  </script>
+</body>
+</html>
